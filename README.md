@@ -17,7 +17,7 @@ From the project directory, run:
 
     python3 -m http.server 3000 --bind 127.0.0.1
 
-Open http://localhost:3000. The existing PHP server also works locally.
+Open http://localhost:3000.
 
 ## Deploy to Vercel
 
