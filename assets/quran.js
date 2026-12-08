@@ -10,8 +10,8 @@ const themeButton = document.querySelector('#themeBtn');
 
 const audio = new Audio();
 const audioBase = 'https://cdn.islamic.network/quran/audio/128/ar.alafasy/';
-const surahCache = new Map();
 let surahs = [];
+let quranDataRequest;
 let audioRequest = 0;
 let readingRequest = 0;
 let readingTrigger;
@@ -26,28 +26,37 @@ function message(container, text, className = 'empty') {
     container.replaceChildren(element);
 }
 
-async function getQuranData(route) {
-    const response = await fetch('?api=' + route);
-    if (!response.ok) {
-        throw new Error('Quran API: HTTP ' + response.status);
+function loadQuranData() {
+    if (!quranDataRequest) {
+        quranDataRequest = fetch('src/quran-data.json')
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Quran data: HTTP ' + response.status);
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (!Array.isArray(data) || data.length !== 114) {
+                    throw new Error('Quran data: expected 114 surahs');
+                }
+                return data;
+            })
+            .catch(error => {
+                quranDataRequest = undefined;
+                throw error;
+            });
     }
 
-    const payload = await response.json();
-    if (!payload.data) {
-        throw new Error('Quran API: missing data');
-    }
-    return payload.data;
+    return quranDataRequest;
 }
 
 async function getSurah(number) {
-    if (!surahCache.has(number)) {
-        const request = getQuranData('surah/' + number).catch(error => {
-            surahCache.delete(number);
-            throw error;
-        });
-        surahCache.set(number, request);
+    const data = await loadQuranData();
+    const surah = data[number - 1];
+    if (surah?.number !== number || !Array.isArray(surah.ayahs)) {
+        throw new Error('Quran data: invalid surah ' + number);
     }
-    return surahCache.get(number);
+    return surah;
 }
 
 function makeButton(text, className, onClick) {
@@ -117,7 +126,7 @@ function filterSurahs() {
 async function loadSurahs() {
     search.disabled = true;
     try {
-        surahs = await getQuranData('surahs');
+        surahs = await loadQuranData();
         filterSurahs();
         search.disabled = false;
     } catch {
